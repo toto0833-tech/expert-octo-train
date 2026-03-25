@@ -1,0 +1,19 @@
+{
+  "appId": "com.construction.sitemanager",
+  "appName": "工地管理系統",
+  "webDir": "android-src",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  },
+  "plugins": {
+    "Camera": {
+      "presentationStyle": "fullscreen"
+    },
+    "Filesystem": {
+      "androidScheme": "content"
+    }
+  }
+}

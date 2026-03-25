@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="工地管理">
+<meta name="theme-color" content="#f59e0b">
+<meta name="description" content="建築工地工項管理、施工照片記錄系統">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>工地管理系統</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161920;
+    --surface2: #1e2230;
+    --surface3: #252a3a;
+    --border: #2e3448;
+    --accent: #f59e0b;
+    --accent2: #3b82f6;
+    --accent3: #10b981;
+    --danger: #ef4444;
+    --pause: #f97316;
+    --text: #e8ecf4;
+    --text2: #8892a4;
+    --text3: #4f5a70;
+    --radius: 12px;
+    --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Noto Sans TC',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+
+  .app-header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; background:var(--surface); border-bottom:1px solid var(--border); position:sticky; top:0; z-index:100; }
+  .app-title { display:flex; align-items:center; gap:10px; }
+  .app-title .icon { width:36px; height:36px; background:linear-gradient(135deg,var(--accent),#d97706); border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .app-title h1 { font-size:18px; font-weight:700; letter-spacing:.5px; }
+  .app-title span { font-size:11px; color:var(--text2); font-family:'JetBrains Mono'; }
+
+  .app-body { display:flex; height:calc(100vh - 65px); }
+
+  /* SIDEBAR */
+  .sidebar { width:320px; flex-shrink:0; background:var(--surface); border-right:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+  .cal-header { display:flex; align-items:center; justify-content:space-between; padding:16px 20px 12px; }
+  .cal-month { font-size:16px; font-weight:700; }
+  .cal-year { font-size:12px; color:var(--text2); font-family:'JetBrains Mono'; }
+  .cal-nav { display:flex; gap:4px; }
+  .cal-nav button { width:28px; height:28px; border-radius:6px; background:var(--surface2); border:1px solid var(--border); color:var(--text2); cursor:pointer; font-size:14px; transition:.15s; }
+  .cal-nav button:hover { background:var(--surface3); color:var(--text); }
+  .cal-grid { padding:0 16px 8px; }
+  .cal-weekdays { display:grid; grid-template-columns:repeat(7,1fr); margin-bottom:6px; }
+  .cal-weekday { text-align:center; font-size:10px; font-weight:700; color:var(--text3); padding:4px 0; font-family:'JetBrains Mono'; }
+  .cal-days { display:grid; grid-template-columns:repeat(7,1fr); gap:2px; }
+  .cal-day { aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius:8px; cursor:pointer; font-size:12px; font-weight:500; position:relative; transition:.15s; color:var(--text2); }
+  .cal-day:hover { background:var(--surface2); color:var(--text); }
+  .cal-day.empty { cursor:default; pointer-events:none; }
+  .cal-day.today { color:var(--accent); font-weight:700; }
+  .cal-day.today::after { content:''; position:absolute; bottom:3px; width:4px; height:4px; border-radius:50%; background:var(--accent); }
+  .cal-day.has-task .task-dot { position:absolute; top:3px; right:3px; width:5px; height:5px; border-radius:50%; background:var(--accent2); }
+  .cal-day.selected { background:linear-gradient(135deg,var(--accent2),#1d4ed8)!important; color:#fff!important; font-weight:700; }
+  .cal-day.selected::after { display:none; }
+  .cal-day.other-month { opacity:.25; pointer-events:none; }
+  .sidebar-legend { padding:12px 20px; border-top:1px solid var(--border); }
+  .legend-title { font-size:11px; font-weight:700; color:var(--text3); text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .legend-items { display:flex; flex-wrap:wrap; gap:8px; }
+  .legend-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text2); }
+  .legend-dot { width:9px; height:9px; border-radius:2px; }
+  .sidebar-stats { padding:12px 20px; border-top:1px solid var(--border); display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+  .stat-card { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:8px 10px; }
+  .stat-num { font-size:18px; font-weight:900; font-family:'JetBrains Mono'; }
+  .stat-label { font-size:9px; color:var(--text2); margin-top:1px; }
+
+  /* MAIN */
+  .main { flex:1; overflow-y:auto; background:var(--bg); display:flex; flex-direction:column; }
+  .date-header { padding:20px 28px 16px; border-bottom:1px solid var(--border); background:var(--surface); display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:50; }
+  .date-info h2 { font-size:20px; font-weight:900; }
+  .date-info p { font-size:12px; color:var(--text2); margin-top:3px; font-family:'JetBrains Mono'; }
+  .btn-add { display:flex; align-items:center; gap:6px; padding:8px 16px; border-radius:8px; background:linear-gradient(135deg,var(--accent2),#1d4ed8); border:none; color:#fff; font-weight:700; font-size:13px; cursor:pointer; transition:.2s; font-family:'Noto Sans TC'; }
+  .btn-add:hover { transform:translateY(-1px); box-shadow:0 4px 16px rgba(59,130,246,.4); }
+  .tasks-area { padding:20px 28px; flex:1; }
+  .tasks-title { font-size:11px; font-weight:700; color:var(--text3); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:12px; display:flex; align-items:center; gap:8px; }
+  .tasks-title::after { content:''; flex:1; height:1px; background:var(--border); }
+  .task-list { display:flex; flex-direction:column; gap:10px; }
+
+  /* TASK CARD */
+  .task-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; transition:.2s; cursor:pointer; position:relative; overflow:hidden; }
+  .task-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--status-color,var(--accent2)); }
+  .task-card:hover { background:var(--surface2); }
+  .task-card.expanded { background:var(--surface2); border-color:var(--surface3); }
+  .task-top { display:flex; align-items:center; gap:10px; }
+  .task-name { font-size:14px; font-weight:600; flex:1; }
+  .task-status { font-size:10px; font-weight:700; padding:3px 8px; border-radius:4px; letter-spacing:.5px; flex-shrink:0; }
+  .status-pending { background:rgba(59,130,246,.15); color:var(--accent2); }
+  .status-ongoing { background:rgba(16,185,129,.15); color:var(--accent3); }
+  .status-paused  { background:rgba(249,115,22,.15);  color:var(--pause); }
+  .task-meta { display:flex; gap:14px; margin-top:10px; padding-top:10px; border-top:1px solid var(--border); }
+  .meta-item { display:flex; align-items:center; gap:4px; font-size:11px; color:var(--text2); }
+  .task-details { margin-top:12px; display:none; }
+  .task-card.expanded .task-details { display:block; }
+  .task-notes { background:var(--surface3); border-radius:8px; padding:10px 12px; font-size:12px; color:var(--text2); line-height:1.7; margin-bottom:12px; }
+
+  /* PHOTO */
+  .photo-section-title { font-size:11px; font-weight:700; color:var(--text2); margin-bottom:8px; }
+  .photo-hint { font-size:10px; color:var(--text3); font-weight:400; }
+  .photo-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .photo-item { display:flex; flex-direction:column; gap:4px; }
+  .photo-thumb { aspect-ratio:4/3; border-radius:7px; overflow:hidden; background:var(--surface3); position:relative; cursor:pointer; border:1px solid var(--border); }
+  .photo-thumb img { width:100%; height:100%; object-fit:cover; transition:.2s; }
+  .photo-thumb:hover img { transform:scale(1.05); }
+  .photo-thumb .photo-overlay { position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0; transition:.2s; display:flex; align-items:center; justify-content:center; gap:8px; }
+  .photo-thumb:hover .photo-overlay { opacity:1; }
+  .photo-action-btn { width:30px; height:30px; border-radius:6px; background:rgba(255,255,255,.15); border:none; color:#fff; font-size:14px; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:.15s; }
+  .photo-action-btn:hover { background:rgba(255,255,255,.3); }
+  .photo-caption { font-size:10px; color:var(--text2); padding:4px 7px; background:var(--surface3); border-radius:5px; line-height:1.4; cursor:pointer; transition:.15s; border:1px solid transparent; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .photo-caption:hover { border-color:var(--accent2); color:var(--text); }
+  .photo-caption.empty { color:var(--text3); font-style:italic; }
+  .photo-add-wrap { display:contents; }
+  .photo-add-btn { aspect-ratio:4/3; border-radius:7px; border:1.5px dashed var(--border); display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; color:var(--text3); gap:4px; transition:.2s; font-size:10px; }
+  .photo-add-btn:hover { border-color:var(--accent2); color:var(--accent2); background:rgba(59,130,246,.05); }
+  .task-actions { display:flex; gap:6px; margin-top:12px; }
+  .task-btn { flex:1; padding:7px 0; border-radius:7px; font-size:11px; font-weight:600; border:1px solid var(--border); background:var(--surface3); color:var(--text2); cursor:pointer; transition:.15s; font-family:'Noto Sans TC'; }
+  .task-btn:hover { background:var(--surface2); color:var(--text); }
+  .task-btn.primary { background:rgba(59,130,246,.15); border-color:var(--accent2); color:var(--accent2); }
+  .task-btn.primary:hover { background:rgba(59,130,246,.3); }
+  .task-btn.danger { background:rgba(239,68,68,.1); border-color:rgba(239,68,68,.3); color:var(--danger); }
+  .task-btn.danger:hover { background:rgba(239,68,68,.2); }
+
+  .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:60px 20px; color:var(--text3); text-align:center; }
+  .empty-state .empty-icon { font-size:44px; opacity:.3; }
+  .empty-state p { font-size:14px; line-height:1.7; }
+
+  /* MODALS */
+  .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.75); backdrop-filter:blur(4px); z-index:500; display:none; align-items:center; justify-content:center; padding:16px; }
+  .modal-backdrop.open { display:flex; }
+  .modal { background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:24px; width:440px; max-width:100%; box-shadow:var(--shadow); animation:slideUp .2s ease; }
+  @keyframes slideUp { from{transform:translateY(20px);opacity:0} to{transform:none;opacity:1} }
+  .modal h3 { font-size:16px; font-weight:700; margin-bottom:16px; }
+  .form-group { margin-bottom:13px; }
+  .form-label { font-size:11px; font-weight:700; color:var(--text2); text-transform:uppercase; letter-spacing:1px; margin-bottom:5px; display:block; }
+  .form-input,.form-select,.form-textarea { width:100%; padding:10px 12px; background:var(--surface2); border:1px solid var(--border); border-radius:8px; color:var(--text); font-size:13px; font-family:'Noto Sans TC'; outline:none; transition:.15s; }
+  .form-input:focus,.form-select:focus,.form-textarea:focus { border-color:var(--accent2); box-shadow:0 0 0 3px rgba(59,130,246,.15); }
+  .form-textarea { resize:vertical; min-height:72px; line-height:1.6; }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .modal-actions { display:flex; gap:8px; margin-top:18px; }
+  .modal-btn { flex:1; padding:10px; border-radius:8px; font-size:13px; font-weight:600; cursor:pointer; transition:.15s; font-family:'Noto Sans TC'; }
+  .modal-btn.cancel { background:var(--surface2); border:1px solid var(--border); color:var(--text2); }
+  .modal-btn.confirm { background:linear-gradient(135deg,var(--accent2),#1d4ed8); border:none; color:#fff; }
+  .modal-btn:hover { opacity:.85; }
+
+  /* LIGHTBOX */
+  .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.94); backdrop-filter:blur(8px); z-index:600; display:none; flex-direction:column; align-items:center; justify-content:center; gap:12px; }
+  .lightbox.open { display:flex; }
+  .lightbox-img-wrap { position:relative; }
+  .lightbox-img-wrap img { max-width:88vw; max-height:68vh; border-radius:10px; object-fit:contain; display:block; }
+  .lightbox-close { position:absolute; top:-12px; right:-12px; width:30px; height:30px; border-radius:50%; background:rgba(255,255,255,.15); color:#fff; border:none; font-size:14px; cursor:pointer; }
+  .lightbox-close:hover { background:rgba(255,255,255,.3); }
+  .lightbox-info { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 18px; max-width:480px; width:88vw; text-align:center; }
+  .lb-title { font-size:13px; font-weight:600; margin-bottom:4px; }
+  .lb-note { font-size:11px; color:var(--text2); line-height:1.5; }
+  .lb-note.empty { color:var(--text3); font-style:italic; }
+  .lightbox-nav { display:flex; gap:8px; align-items:center; }
+  .lb-nav-btn { padding:6px 18px; border-radius:8px; background:var(--surface2); border:1px solid var(--border); color:var(--text2); font-size:12px; cursor:pointer; transition:.15s; }
+  .lb-nav-btn:hover:not(:disabled) { background:var(--surface3); color:var(--text); }
+  .lb-nav-btn:disabled { opacity:.3; cursor:default; }
+  .lb-counter { font-size:11px; color:var(--text3); font-family:'JetBrains Mono'; padding:0 8px; }
+
+  ::-webkit-scrollbar { width:5px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--surface3); border-radius:3px; }
+  @media(max-width:700px){
+    .app-body { flex-direction:column; }
+    .sidebar { width:100%; flex-shrink:0; overflow:hidden; }
+
+    /* 日曆整體縮為 60%，字體反向放大 (÷0.6) 維持易讀 */
+    .cal-scale-wrap {
+      transform: scale(0.6);
+      transform-origin: top center;
+      /* 原始渲染高度約 270px，縮後實佔 162px，補回多餘空白 */
+      margin-bottom: calc(270px * 0.6 - 270px);
+    }
+    .cal-month   { font-size: calc(16px / 0.6); }   /* ≈27px */
+    .cal-year    { font-size: calc(12px / 0.6); }   /* =20px */
+    .cal-nav button { width: calc(28px / 0.6); height: calc(28px / 0.6); font-size: calc(14px / 0.6); }
+    .cal-weekday { font-size: calc(10px / 0.6); padding: calc(4px / 0.6) 0; } /* ≈17px */
+    .cal-day     { font-size: calc(12px / 0.6); }   /* =20px */
+
+    .sidebar-legend { padding:8px 16px; }
+    .legend-item    { font-size:13px; }
+    .sidebar-stats  { padding:8px 16px; gap:4px; }
+    .stat-card      { padding:6px 8px; }
+    .stat-num       { font-size:15px; }
+    .stat-label     { font-size:11px; }
+    .photo-grid     { grid-template-columns:repeat(2,1fr); }
+    .form-row       { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="app-title">
+    <div class="icon">🏗</div>
+    <div>
+      <h1>工地管理系統</h1>
+      <span>Construction Site Manager</span>
+    </div>
+  </div>
+</header>
+
+<div class="app-body">
+  <aside class="sidebar">
+    <div class="cal-scale-wrap">
+      <div class="cal-header">
+        <div>
+          <div class="cal-month" id="calMonth"></div>
+          <div class="cal-year"  id="calYear"></div>
+        </div>
+        <div class="cal-nav">
+          <button onclick="changeMonth(-1)">‹</button>
+          <button onclick="changeMonth(1)">›</button>
+        </div>
+      </div>
+      <div class="cal-grid">
+        <div class="cal-weekdays">
+          <div class="cal-weekday">日</div><div class="cal-weekday">一</div>
+          <div class="cal-weekday">二</div><div class="cal-weekday">三</div>
+          <div class="cal-weekday">四</div><div class="cal-weekday">五</div>
+          <div class="cal-weekday">六</div>
+        </div>
+        <div class="cal-days" id="calDays"></div>
+      </div>
+    </div>
+    <div class="sidebar-legend">
+      <div class="legend-title">工項狀態</div>
+      <div class="legend-items">
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent2)"></div>待施工</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--accent3)"></div>施工中</div>
+        <div class="legend-item"><div class="legend-dot" style="background:var(--pause)"></div>暫停／異常</div>
+      </div>
+    </div>
+    <div class="sidebar-stats">
+      <div class="stat-card">
+        <div class="stat-num" id="statTotal">0</div>
+        <div class="stat-label">本月工項</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statOngoing" style="color:var(--accent3)">0</div>
+        <div class="stat-label">施工中</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num" id="statPaused" style="color:var(--pause)">0</div>
+        <div class="stat-label">暫停異常</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="date-header">
+      <div class="date-info">
+        <h2 id="selectedDateTitle">請選擇日期</h2>
+        <p  id="selectedDateSub">點選左側日曆以查看工項紀錄</p>
+      </div>
+      <button class="btn-add" id="addTaskBtn" style="display:none" onclick="openAddModal()">＋ 新增工項</button>
+    </div>
+    <div class="tasks-area" id="tasksArea">
+      <div class="empty-state">
+        <div class="empty-icon">📅</div>
+        <p>選擇一個日期<br>查看或新增工項</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ADD/EDIT TASK MODAL -->
+<div class="modal-backdrop" id="addModal">
+  <div class="modal">
+    <h3 id="modalTitle">新增工項</h3>
+    <div class="form-group">
+      <label class="form-label">工項名稱</label>
+      <input class="form-input" id="taskName" placeholder="例：鋼筋綁紮、模板組立…" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">負責人</label>
+        <input class="form-input" id="taskWorker" placeholder="例：張師傅" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">施工人數</label>
+        <input class="form-input" type="number" id="taskCrew" placeholder="4" min="1" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">進度狀態</label>
+      <select class="form-select" id="taskStatus">
+        <option value="pending">待施工</option>
+        <option value="ongoing">施工中</option>
+        <option value="paused">暫停／異常</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">工項備註</label>
+      <textarea class="form-textarea" id="taskNote" placeholder="施工說明、注意事項、材料規格…"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeModal('addModal')">取消</button>
+      <button class="modal-btn confirm" id="modalConfirmBtn" onclick="saveTask()">儲存</button>
+    </div>
+  </div>
+</div>
+
+<!-- PHOTO CAPTION MODAL -->
+<div class="modal-backdrop" id="captionModal">
+  <div class="modal" style="width:380px">
+    <h3>📝 照片備註說明</h3>
+    <div class="form-group">
+      <label class="form-label">備註內容</label>
+      <textarea class="form-textarea" id="captionInput" placeholder="例：B2層東北角柱筋搭接位置確認，符合設計圖說規範…" style="min-height:100px"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-btn cancel" onclick="closeModal('captionModal')">取消</button>
+      <button class="modal-btn confirm" onclick="saveCaption()">儲存備註</button>
+    </div>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-img-wrap">
+    <img id="lightboxImg" src="" alt="" />
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+  </div>
+  <div class="lightbox-info">
+    <div class="lb-title" id="lbTitle"></div>
+    <div class="lb-note"  id="lbNote"></div>
+  </div>
+  <div class="lightbox-nav">
+    <button class="lb-nav-btn" id="lbPrev" onclick="lbNav(-1)">‹ 上一張</button>
+    <span   class="lb-counter"  id="lbCounter"></span>
+    <button class="lb-nav-btn" id="lbNext" onclick="lbNav(1)">下一張 ›</button>
+  </div>
+</div>
+
+<script>
+const SAMPLE = [
+  'https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=400&q=80',
+  'https://images.unsplash.com/photo-1590486803833-1c5dc8ddd4c8?w=400&q=80',
+  'https://images.unsplash.com/photo-1581094651181-35942459ef62?w=400&q=80',
+  'https://images.unsplash.com/photo-1486325212027-8081e485255e?w=400&q=80',
+];
+
+// ── 預設示範資料 ──
+const DEFAULT_DB = {
+  '2026-03-24':[
+    { id:1, name:'鋼筋綁紮', worker:'李師傅', crew:6, status:'ongoing', note:'B2層柱筋，搭接長度不得低於35d，今日完成率約60%。',
+      photos:[
+        { url:SAMPLE[0], caption:'B2層東北角柱筋搭接確認，符合設計規範' },
+        { url:SAMPLE[1], caption:'箍筋間距檢查完成' },
+      ]},
+    { id:2, name:'混凝土澆置備料', worker:'王班長', crew:3, status:'pending', note:'預計明日澆置，今日確認材料清單。', photos:[] },
+  ],
+  '2026-03-25':[
+    { id:3, name:'模板組立', worker:'陳師傅', crew:5, status:'ongoing', note:'一樓牆面模板共12組，已完成8組，預計明日完工。',
+      photos:[{ url:SAMPLE[2], caption:'一樓南側模板組立完成，待驗收' }]},
+    { id:4, name:'混凝土澆置', worker:'李師傅', crew:8, status:'pending', note:'', photos:[] },
+  ],
+  '2026-03-26':[
+    { id:5, name:'模板拆除', worker:'陳師傅', crew:4, status:'ongoing', note:'B1層板模全數拆除，清運完畢。',
+      photos:[{ url:SAMPLE[3], caption:'拆模後混凝土面，蜂窩處已標記待修補' }]},
+  ],
+  '2026-03-28':[
+    { id:6, name:'防水工程', worker:'黃師傅', crew:2, status:'paused', note:'彈性水泥材料未到場，等待廠商通知。', photos:[] },
+  ],
+  '2026-03-31':[
+    { id:7, name:'砌磚隔間', worker:'林師傅', crew:3, status:'paused', note:'設計圖說與現場尺寸有差異，待監造確認。', photos:[] },
+  ],
+};
+
+// ── 從 localStorage 載入，若無則用示範資料 ──
+function loadDB() {
+  try {
+    const saved = localStorage.getItem('constructionDB');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      taskDB = parsed.taskDB || DEFAULT_DB;
+      nextId  = parsed.nextId  || 200;
+    } else {
+      taskDB = JSON.parse(JSON.stringify(DEFAULT_DB)); // deep copy
+      nextId = 200;
+    }
+  } catch(e) {
+    taskDB = JSON.parse(JSON.stringify(DEFAULT_DB));
+    nextId = 200;
+  }
+}
+
+// ── 儲存到 localStorage ──
+function saveDB() {
+  try {
+    localStorage.setItem('constructionDB', JSON.stringify({ taskDB, nextId }));
+  } catch(e) {
+    // localStorage 空間不足時（照片 base64 較大）提示使用者
+    console.warn('儲存失敗：', e);
+    if (e.name === 'QuotaExceededError') {
+      alert('儲存空間不足，部分照片可能無法保留。建議刪除不需要的照片。');
+    }
+  }
+}
+let taskDB = {};
+let nextId = 200;
+let currentDate = null;
+let viewYear = 2026, viewMonth = 2;
+let editingTaskId = null;
+let captionTarget = null;
+let lbCtx = null;
+
+const STATUS_MAP   = { pending:'待施工', ongoing:'施工中', paused:'暫停／異常' };
+const STATUS_CLASS = { pending:'status-pending', ongoing:'status-ongoing', paused:'status-paused' };
+const STATUS_COLOR = { pending:'var(--accent2)', ongoing:'var(--accent3)', paused:'var(--pause)' };
+const MONTHS_ZH    = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+const today = new Date();
+
+// ── CALENDAR ──
+function renderCalendar() {
+  const y=viewYear, m=viewMonth;
+  document.getElementById('calMonth').textContent = MONTHS_ZH[m];
+  document.getElementById('calYear').textContent  = y+' 年';
+  const firstDay = new Date(y,m,1).getDay();
+  const daysInMonth = new Date(y,m+1,0).getDate();
+  const daysInPrev  = new Date(y,m,0).getDate();
+  const grid = document.getElementById('calDays');
+  grid.innerHTML='';
+  for(let i=firstDay-1;i>=0;i--){
+    const c=document.createElement('div'); c.className='cal-day other-month empty'; c.textContent=daysInPrev-i; grid.appendChild(c);
+  }
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const c=document.createElement('div'); c.className='cal-day'; c.textContent=d;
+    if(d===today.getDate()&&m===today.getMonth()&&y===today.getFullYear()) c.classList.add('today');
+    if(taskDB[ds]?.length){ c.classList.add('has-task'); const dot=document.createElement('div'); dot.className='task-dot'; c.appendChild(dot); }
+    if(currentDate===ds) c.classList.add('selected');
+    c.onclick=()=>selectDate(ds,d);
+    grid.appendChild(c);
+  }
+  updateStats();
+}
+function changeMonth(dir){ viewMonth+=dir; if(viewMonth>11){viewMonth=0;viewYear++;} if(viewMonth<0){viewMonth=11;viewYear--;} renderCalendar(); }
+function updateStats(){
+  const prefix=`${viewYear}-${String(viewMonth+1).padStart(2,'0')}`;
+  let total=0,ongoing=0,paused=0;
+  Object.keys(taskDB).forEach(k=>{ if(!k.startsWith(prefix))return; taskDB[k].forEach(t=>{ total++; if(t.status==='ongoing')ongoing++; if(t.status==='paused')paused++; }); });
+  document.getElementById('statTotal').textContent=total;
+  document.getElementById('statOngoing').textContent=ongoing;
+  document.getElementById('statPaused').textContent=paused;
+}
+
+// ── DATE SELECT ──
+function selectDate(ds,day){
+  currentDate=ds; renderCalendar();
+  const [y,m,d]=ds.split('-').map(Number);
+  const wd=['日','一','二','三','四','五','六'][new Date(y,m-1,d).getDay()];
+  document.getElementById('selectedDateTitle').textContent=`${m}月${d}日（週${wd}）`;
+  document.getElementById('selectedDateSub').textContent=`${y} 年 ${m} 月 ${d} 日`;
+  document.getElementById('addTaskBtn').style.display='';
+  renderTasks();
+}
+
+// ── TASKS ──
+function renderTasks(){
+  const area=document.getElementById('tasksArea');
+  const tasks=taskDB[currentDate]||[];
+  if(!tasks.length){ area.innerHTML=`<div class="empty-state"><div class="empty-icon">📋</div><p>此日尚無工項紀錄<br><small style="font-size:11px;margin-top:6px;display:block">點擊右上角「新增工項」按鈕</small></p></div>`; return; }
+  area.innerHTML=`<div class="tasks-title">今日工項（${tasks.length} 項）</div><div class="task-list" id="taskList"></div>`;
+  const list=document.getElementById('taskList');
+  tasks.forEach(t=>{
+    const card=document.createElement('div'); card.className='task-card'; card.id=`task-${t.id}`;
+    card.style.setProperty('--status-color',STATUS_COLOR[t.status]);
+    const photoHTML = t.photos.map((p,i)=>`
+      <div class="photo-item">
+        <div class="photo-thumb" onclick="openLightbox(${t.id},${i})">
+          <img src="${p.url}" loading="lazy" alt="施工照片"/>
+          <div class="photo-overlay">
+            <button class="photo-action-btn" title="放大" onclick="event.stopPropagation();openLightbox(${t.id},${i})">🔍</button>
+            <button class="photo-action-btn" title="刪除" onclick="event.stopPropagation();deletePhoto(${t.id},${i})">🗑</button>
+          </div>
+        </div>
+        <div class="photo-caption ${p.caption?'':'empty'}" title="點擊編輯備註" onclick="openCaptionModal(${t.id},${i})">${p.caption||'點擊新增備註說明…'}</div>
+      </div>`).join('');
+    card.innerHTML=`
+      <div class="task-top" onclick="toggleTask(${t.id})">
+        <div class="task-name">${t.name}</div>
+        <div class="task-status ${STATUS_CLASS[t.status]}">${STATUS_MAP[t.status]}</div>
+        <span style="color:var(--text3);font-size:12px" id="arr-${t.id}">▾</span>
+      </div>
+      <div class="task-meta">
+        <div class="meta-item">👷 ${t.worker||'未指定'}</div>
+        <div class="meta-item">👥 ${t.crew||'-'} 人</div>
+        <div class="meta-item">📸 ${t.photos.length} 張</div>
+      </div>
+      <div class="task-details">
+        ${t.note?`<div class="task-notes">📝 ${t.note}</div>`:''}
+        <div style="margin-top:${t.note?'10px':'0'}">
+          <div class="photo-section-title">📷 施工照片 <span class="photo-hint">— 縮圖可放大，點擊說明文字可編輯備註</span></div>
+          <div class="photo-grid">
+            ${photoHTML}
+            <div class="photo-add-wrap" id="photo-add-${t.id}">
+              <div class="photo-add-btn" onclick="triggerFileUpload(${t.id})" title="從裝置選擇或拍照">
+                <span style="font-size:20px">📁</span><span>選擇檔案</span>
+              </div>
+              <div class="photo-add-btn" onclick="triggerCamera(${t.id})" title="直接拍照">
+                <span style="font-size:20px">📷</span><span>拍照</span>
+              </div>
+
+              <input type="file" accept="image/*" id="fileInput-${t.id}" style="display:none" onchange="handleFileUpload(event,${t.id})">
+              <input type="file" accept="image/*" capture="environment" id="cameraInput-${t.id}" style="display:none" onchange="handleFileUpload(event,${t.id})">
+            </div>
+          </div>
+        </div>
+        <div class="task-actions">
+          <button class="task-btn primary" onclick="openEditModal(${t.id})">✏️ 編輯</button>
+          <button class="task-btn" onclick="cycleStatus(${t.id})">🔄 更新狀態</button>
+          <button class="task-btn danger" onclick="deleteTask(${t.id})">刪除</button>
+        </div>
+      </div>`;
+    list.appendChild(card);
+  });
+}
+
+function toggleTask(id){ const c=document.getElementById(`task-${id}`),a=document.getElementById(`arr-${id}`); c.classList.toggle('expanded'); if(a) a.textContent=c.classList.contains('expanded')?'▴':'▾'; }
+function cycleStatus(id){ const t=taskDB[currentDate]?.find(x=>x.id===id); if(!t)return; const s=['pending','ongoing','paused']; t.status=s[(s.indexOf(t.status)+1)%s.length]; saveDB(); renderTasks(); updateStats(); setTimeout(()=>{const c=document.getElementById(`task-${id}`);if(c){c.classList.add('expanded');document.getElementById(`arr-${id}`).textContent='▴';}},10); }
+function deleteTask(id){ if(!confirm('確定刪除此工項？'))return; taskDB[currentDate]=taskDB[currentDate].filter(x=>x.id!==id); saveDB(); renderTasks(); renderCalendar(); }
+
+// ── PHOTOS（Capacitor 整合） ──
+let CapCamera = null;
+let CapFilesystem = null;
+let CapDevice = null;
+let isNative = false;
+
+// 偵測是否在 Capacitor 原生環境執行
+async function initCapacitor() {
+  try {
+    if (window.Capacitor && window.Capacitor.isNativePlatform()) {
+      isNative = true;
+      const { Camera, CameraResultType, CameraSource } = await import('https://unpkg.com/@capacitor/camera@5/dist/esm/index.js').catch(()=>({}));
+      const { Filesystem, Directory } = await import('https://unpkg.com/@capacitor/filesystem@5/dist/esm/index.js').catch(()=>({}));
+      CapCamera     = { Camera, CameraResultType, CameraSource };
+      CapFilesystem = { Filesystem, Directory };
+      console.log('Capacitor 已啟動，使用原生相機與檔案系統');
+    }
+  } catch(e) { console.warn('Capacitor init:', e); }
+}
+
+// 將 base64 照片存入 Android /Pictures/工地管理/ 資料夾
+async function savePhotoToAndroid(base64Data, filename) {
+  if (!isNative || !CapFilesystem) return null;
+  try {
+    const { Filesystem, Directory } = CapFilesystem;
+    // 確保資料夾存在
+    try {
+      await Filesystem.mkdir({
+        path: '工地管理',
+        directory: Directory.ExternalStorage,
+        recursive: true
+      });
+    } catch(e) { /* 資料夾已存在時忽略 */ }
+    // 寫入檔案
+    const result = await Filesystem.writeFile({
+      path: `工地管理/${filename}`,
+      data: base64Data,
+      directory: Directory.ExternalStorage
+    });
+    console.log('照片已儲存至：', result.uri);
+    return result.uri;
+  } catch(e) {
+    console.warn('儲存至 Android 失敗：', e);
+    return null;
+  }
+}
+
+function triggerFileUpload(taskId){ document.getElementById(`fileInput-${taskId}`)?.click(); }
+
+// 拍照：優先使用 Capacitor 原生相機，否則 fallback 到 input
+async function triggerCamera(taskId) {
+  if (isNative && CapCamera?.Camera) {
+    try {
+      const { Camera, CameraResultType, CameraSource } = CapCamera;
+      const photo = await Camera.getPhoto({
+        quality: 85,
+        allowEditing: false,
+        resultType: CameraResultType.Base64,
+        source: CameraSource.Camera,
+        saveToGallery: false
+      });
+      const base64 = `data:image/jpeg;base64,${photo.base64String}`;
+      const filename = `工地_${currentDate}_${Date.now()}.jpg`;
+      // 儲存到 Android /Pictures/工地管理/
+      const savedUri = await savePhotoToAndroid(photo.base64String, filename);
+      await addPhotoToTask(taskId, base64, savedUri ? `檔案：工地管理/${filename}` : '');
+      if (savedUri) showToast('📁 照片已儲存至手機「工地管理」資料夾');
+      return;
+    } catch(e) {
+      if (e.message !== 'User cancelled photos app') console.warn('原生相機失敗，改用瀏覽器：', e);
+      else return;
+    }
+  }
+  // Fallback：瀏覽器 input capture
+  document.getElementById(`cameraInput-${taskId}`)?.click();
+}
+
+function handleFileUpload(event, taskId){
+  const file = event.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async e => {
+    const base64 = e.target.result;
+    // 若在原生環境，同時儲存到 Android 資料夾
+    if (isNative && CapFilesystem) {
+      const filename = `工地_${currentDate}_${Date.now()}.jpg`;
+      const raw = base64.split(',')[1];
+      const savedUri = await savePhotoToAndroid(raw, filename);
+      if (savedUri) showToast('📁 照片已儲存至手機「工地管理」資料夾');
+    }
+    await addPhotoToTask(taskId, base64, '');
+  };
+  reader.readAsDataURL(file);
+  event.target.value='';
+}
+
+async function addPhotoToTask(taskId, url, caption) {
+  const t = taskDB[currentDate]?.find(x=>x.id===taskId); if(!t) return;
+  t.photos.push({ url, caption });
+  saveDB();
+  renderTasks();
+  setTimeout(()=>{ const c=document.getElementById(`task-${taskId}`); if(c) c.classList.add('expanded'); }, 10);
+}
+
+function deletePhoto(taskId,idx){
+  if(!confirm('確定刪除此照片？\n（手機資料夾內的原始檔案不受影響）'))return;
+  const t=taskDB[currentDate]?.find(x=>x.id===taskId); if(!t)return;
+  t.photos.splice(idx,1); saveDB(); renderTasks(); setTimeout(()=>{const c=document.getElementById(`task-${taskId}`);if(c)c.classList.add('expanded');},10);
+}
+
+// Toast 提示
+function showToast(msg) {
+  const el = document.createElement('div');
+  el.textContent = msg;
+  el.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#1e2230;border:1px solid #2e3448;color:#e8ecf4;padding:10px 18px;border-radius:20px;font-size:13px;z-index:9999;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.4)';
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(), 3000);
+}
+
+// ── CAPTION MODAL ──
+function openCaptionModal(taskId,idx){
+  const t=taskDB[currentDate]?.find(x=>x.id===taskId); if(!t)return;
+  captionTarget={taskId,photoIdx:idx};
+  document.getElementById('captionInput').value=t.photos[idx]?.caption||'';
+  document.getElementById('captionModal').classList.add('open');
+}
+function saveCaption(){
+  if(!captionTarget)return;
+  const {taskId,photoIdx}=captionTarget;
+  const t=taskDB[currentDate]?.find(x=>x.id===taskId);
+  if(t&&t.photos[photoIdx]!==undefined) t.photos[photoIdx].caption=document.getElementById('captionInput').value.trim();
+  saveDB();
+  closeModal('captionModal');
+  renderTasks();
+  setTimeout(()=>{const c=document.getElementById(`task-${taskId}`);if(c)c.classList.add('expanded');},10);
+  captionTarget=null;
+}
+
+// ── LIGHTBOX ──
+function openLightbox(taskId,idx){
+  const t=taskDB[currentDate]?.find(x=>x.id===taskId); if(!t)return;
+  lbCtx={photos:t.photos,index:idx,taskName:t.name};
+  renderLightbox();
+  document.getElementById('lightbox').classList.add('open');
+}
+function renderLightbox(){
+  if(!lbCtx)return;
+  const {photos,index,taskName}=lbCtx; const p=photos[index];
+  document.getElementById('lightboxImg').src=p.url;
+  document.getElementById('lbTitle').textContent=`${taskName}`;
+  const note=document.getElementById('lbNote');
+  note.textContent=p.caption||(note.className='lb-note empty','尚無備註說明');
+  if(p.caption) note.className='lb-note'; else note.className='lb-note empty';
+  note.textContent=p.caption||'尚無備註說明';
+  document.getElementById('lbCounter').textContent=`${index+1} / ${photos.length}`;
+  document.getElementById('lbPrev').disabled=index===0;
+  document.getElementById('lbNext').disabled=index===photos.length-1;
+}
+function lbNav(dir){ if(!lbCtx)return; lbCtx.index=Math.max(0,Math.min(lbCtx.photos.length-1,lbCtx.index+dir)); renderLightbox(); }
+function closeLightbox(){ document.getElementById('lightbox').classList.remove('open'); lbCtx=null; }
+document.getElementById('lightbox').addEventListener('click',function(e){ if(e.target===this)closeLightbox(); });
+
+// ── ADD/EDIT MODAL ──
+function openAddModal(){
+  editingTaskId=null;
+  document.getElementById('modalTitle').textContent='新增工項';
+  document.getElementById('modalConfirmBtn').textContent='儲存';
+  ['taskName','taskWorker','taskNote'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('taskCrew').value='';
+  document.getElementById('taskStatus').value='pending';
+  document.getElementById('addModal').classList.add('open');
+}
+function openEditModal(id){
+  const t=taskDB[currentDate]?.find(x=>x.id===id); if(!t)return;
+  editingTaskId=id;
+  document.getElementById('modalTitle').textContent='編輯工項';
+  document.getElementById('modalConfirmBtn').textContent='更新';
+  document.getElementById('taskName').value=t.name;
+  document.getElementById('taskWorker').value=t.worker;
+  document.getElementById('taskCrew').value=t.crew||'';
+  document.getElementById('taskStatus').value=t.status;
+  document.getElementById('taskNote').value=t.note;
+  document.getElementById('addModal').classList.add('open');
+}
+function saveTask(){
+  const name=document.getElementById('taskName').value.trim();
+  if(!name){alert('請輸入工項名稱');return;}
+  const data={ name, worker:document.getElementById('taskWorker').value.trim()||'未指定', crew:parseInt(document.getElementById('taskCrew').value)||0, status:document.getElementById('taskStatus').value, note:document.getElementById('taskNote').value.trim() };
+  if(editingTaskId){ const t=taskDB[currentDate]?.find(x=>x.id===editingTaskId); if(t)Object.assign(t,data); }
+  else { if(!taskDB[currentDate])taskDB[currentDate]=[]; taskDB[currentDate].push({id:nextId++,...data,photos:[]}); }
+  saveDB(); closeModal('addModal'); renderTasks(); renderCalendar();
+  if(editingTaskId) setTimeout(()=>{const c=document.getElementById(`task-${editingTaskId}`);if(c)c.classList.add('expanded');},10);
+}
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+
+// ── INIT ──
+loadDB();
+renderCalendar();
+selectDate('2026-03-24',24);
+initCapacitor();
+
+// ── PWA 安裝提示 ──
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  showInstallBanner();
+});
+
+function showInstallBanner() {
+  if (document.getElementById('installBanner')) return;
+  const banner = document.createElement('div');
+  banner.id = 'installBanner';
+  banner.innerHTML = `
+    <div style="position:fixed;bottom:16px;left:50%;transform:translateX(-50%);
+      background:#1e2230;border:1px solid #2e3448;border-radius:12px;
+      padding:12px 16px;display:flex;align-items:center;gap:12px;
+      box-shadow:0 8px 32px rgba(0,0,0,.5);z-index:999;max-width:320px;width:90vw;">
+      <span style="font-size:24px">🏗</span>
+      <div style="flex:1">
+        <div style="font-size:13px;font-weight:700;color:#e8ecf4">安裝為手機 App</div>
+        <div style="font-size:11px;color:#8892a4;margin-top:2px">加入主畫面，離線也可使用</div>
+      </div>
+      <button onclick="installApp()" style="background:linear-gradient(135deg,#3b82f6,#1d4ed8);border:none;color:#fff;padding:7px 14px;border-radius:7px;font-size:12px;font-weight:700;cursor:pointer;font-family:'Noto Sans TC'">安裝</button>
+      <button onclick="document.getElementById('installBanner').remove()" style="background:none;border:none;color:#4f5a70;font-size:18px;cursor:pointer;padding:0 2px">✕</button>
+    </div>`;
+  document.body.appendChild(banner);
+}
+
+async function installApp() {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('installBanner')?.remove();
+}
+
+window.addEventListener('appinstalled', () => {
+  document.getElementById('installBanner')?.remove();
+});
+</script>
+</body>
+</html>
